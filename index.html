@@ -3,41 +3,76 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Miniature Coloring Book Generator</title>
+    <title>Miniature Book Generator</title>
     <style>
+        :root {
+            --page-width: 2.9cm;
+            --page-height: 3.1cm;
+            --page-gap: 0cm;
+        }
+
         body { 
             font-family: system-ui, -apple-system, sans-serif; 
             text-align: center; 
             margin: 20px; 
             background-color: #f4f4f9;
         }
+
         .controls {
             background: white;
             padding: 20px;
             border-radius: 8px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            max-width: 500px;
+            max-width: 600px;
             margin: 0 auto 30px auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            text-align: left;
         }
-        button, input[type="file"] {
-            margin: 10px;
-            padding: 10px 15px;
-            font-size: 16px;
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .control-group:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+            justify-content: center;
+        }
+
+        label { font-weight: bold; font-size: 14px; }
+        input[type="number"] { width: 60px; padding: 5px; }
+        
+        button, .file-upload-btn {
+            padding: 8px 12px;
+            font-size: 14px;
             cursor: pointer;
-        }
-        button {
             background-color: #007BFF;
             color: white;
             border: none;
             border-radius: 4px;
+            display: inline-block;
         }
-        button:hover { background-color: #0056b3; }
         
+        button:hover, .file-upload-btn:hover { background-color: #0056b3; }
+        .danger-btn { background-color: #dc3545; }
+        .danger-btn:hover { background-color: #c82333; }
+        .success-btn { background-color: #28a745; }
+        .success-btn:hover { background-color: #218838; }
+
+        input[type="file"] { display: none; }
+
         .print-area {
             display: flex;
             flex-wrap: wrap;
             justify-content: flex-start;
-            gap: 0; /* No gap makes it easier to fold them as a continuous strip if needed */
+            gap: var(--page-gap);
             margin: 0 auto;
             max-width: 21cm; /* Standard A4 width */
             background: white;
@@ -45,25 +80,35 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.2);
         }
 
-        /* The exact miniature dimensions requested */
         .mini-page {
-            width: 2.9cm;
-            height: 3.1cm;
-            border: 1px dashed #ccc; /* Guide for folding/cutting */
+            width: var(--page-width);
+            height: var(--page-height);
+            border: 1px dashed #ccc;
             box-sizing: border-box;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
             background: white;
+            position: relative;
         }
 
-        .mini-page img {
+        /* Standard coloring book page */
+        .mini-page.coloring img {
             width: 100%;
             height: 100%;
-            object-fit: cover; /* Ensures the image fills the 2.9x3.1 space without stretching */
-            /* This CSS filter strips color and boosts contrast to mimic a coloring book outline */
+            object-fit: cover;
             filter: grayscale(100%) contrast(400%) brightness(130%);
+        }
+
+        /* Cover page - retains color, slightly thicker border */
+        .mini-page.cover {
+            border: 1px solid #333;
+        }
+        .mini-page.cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
         }
 
         @media print {
@@ -76,7 +121,7 @@
                 max-width: 100%; 
             }
             .mini-page {
-                border: 1px dashed #999;
+                border-color: #999;
             }
         }
     </style>
@@ -84,34 +129,75 @@
 <body>
 
     <div class="controls no-print">
-        <h2>Miniature Coloring Book Maker</h2>
-        <p>Upload pictures to generate <strong>2.9 cm x 3.1 cm</strong> pages formatted for print.</p>
-        <input type="file" id="imageLoader" accept="image/*" multiple>
-        <button onclick="window.print()">Print Pages</button>
-        <button onclick="clearPages()" style="background-color: #dc3545;">Clear All</button>
+        <h2 style="margin: 0; text-align: center;">Miniature Book Generator</h2>
+        
+        <div class="control-group">
+            <label>Width (cm):</label>
+            <input type="number" id="widthInput" value="2.9" step="0.1" onchange="updateSizes()">
+            
+            <label>Height (cm):</label>
+            <input type="number" id="heightInput" value="3.1" step="0.1" onchange="updateSizes()">
+            
+            <label>Fold Gap (cm):</label>
+            <input type="number" id="gapInput" value="0" step="0.1" onchange="updateSizes()">
+        </div>
+
+        <div class="control-group">
+            <label for="colorLoader" class="file-upload-btn">➕ Add Coloring Pages</label>
+            <input type="file" id="colorLoader" accept="image/*" multiple>
+
+            <label for="coverLoader" class="file-upload-btn success-btn">🎨 Add Book Cover</label>
+            <input type="file" id="coverLoader" accept="image/*" multiple>
+
+            <button onclick="addBlankPage()">📄 Add Blank Page</button>
+        </div>
+
+        <div class="control-group">
+            <button onclick="window.print()" style="font-size: 16px; padding: 10px 20px;">🖨️ Print Document</button>
+            <button onclick="clearPages()" class="danger-btn">🗑️ Clear All</button>
+        </div>
     </div>
     
     <div class="print-area" id="pageContainer">
         </div>
 
     <script>
-        const imageLoader = document.getElementById('imageLoader');
+        const colorLoader = document.getElementById('colorLoader');
+        const coverLoader = document.getElementById('coverLoader');
         const pageContainer = document.getElementById('pageContainer');
 
-        imageLoader.addEventListener('change', handleImage, false);
+        // Update CSS variables when dimensions change
+        function updateSizes() {
+            const w = document.getElementById('widthInput').value;
+            const h = document.getElementById('heightInput').value;
+            const g = document.getElementById('gapInput').value;
+            
+            document.documentElement.style.setProperty('--page-width', w + 'cm');
+            document.documentElement.style.setProperty('--page-height', h + 'cm');
+            document.documentElement.style.setProperty('--page-gap', g + 'cm');
+        }
 
-        function handleImage(e) {
+        // Handle standard coloring book pages
+        colorLoader.addEventListener('change', function(e) {
+            handleImageUpload(e, 'coloring');
+        }, false);
+
+        // Handle full-color cover pages
+        coverLoader.addEventListener('change', function(e) {
+            handleImageUpload(e, 'cover');
+        }, false);
+
+        function handleImageUpload(e, pageType) {
             const files = e.target.files;
             
             for (let i = 0; i < files.length; i++) {
                 const reader = new FileReader();
                 
                 reader.onload = function(event) {
-                    // Create the page container
                     const div = document.createElement('div');
-                    div.className = 'mini-page';
+                    // Add standard class plus the specific type (coloring or cover)
+                    div.className = 'mini-page ' + pageType;
                     
-                    // Create and insert the image
                     const img = document.createElement('img');
                     img.src = event.target.result;
                     
@@ -121,13 +207,23 @@
                 
                 reader.readAsDataURL(files[i]);
             }
-            // Reset input so the same files can be selected again if needed
-            imageLoader.value = ''; 
+            // Reset input so the same file can be uploaded again if needed
+            e.target.value = ''; 
+        }
+
+        function addBlankPage() {
+            const div = document.createElement('div');
+            div.className = 'mini-page';
+            // Just a blank div with the dashed border
+            pageContainer.appendChild(div);
         }
 
         function clearPages() {
             pageContainer.innerHTML = '';
         }
+
+        // Initialize sizes on first load
+        updateSizes();
     </script>
 
 </body>
