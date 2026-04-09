@@ -24,7 +24,7 @@
             padding: 20px;
             border-radius: 8px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            max-width: 750px;
+            max-width: 800px;
             margin: 0 auto 30px auto;
             display: flex;
             flex-direction: column;
@@ -79,10 +79,9 @@
             justify-content: flex-start;
             gap: var(--page-gap);
             margin: 0 auto;
-            max-width: 21cm;
             background: white;
-            padding: 1cm;
             box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            /* Defaults set via JavaScript based on paper size */
         }
 
         .mini-page {
@@ -157,7 +156,7 @@
         @media print {
             body { background: white; margin: 0; }
             .controls, .no-print, .page-tools { display: none !important; }
-            .print-area { box-shadow: none; padding: 0; margin: 0; max-width: 100%; }
+            .print-area { box-shadow: none; padding: 0 !important; margin: 0; max-width: 100% !important; }
         }
     </style>
 </head>
@@ -166,24 +165,37 @@
     <div class="controls no-print">
         <h2 style="margin: 0; text-align: center;">Miniature Book Generator</h2>
         
+        <div class="control-group" style="background-color: #f8f9fa; padding: 10px; border-radius: 6px;">
+            <span style="font-size: 18px; margin-right: 10px;">⚙️</span>
+            <label>Paper Size:</label>
+            <select id="paperSize" onchange="updatePrintSetup()">
+                <option value="A4">A4</option>
+                <option value="Letter">US Letter</option>
+            </select>
+
+            <label style="margin-left: 15px;">Printer Margins (cm):</label>
+            <input type="number" id="pageMargin" value="1.0" step="0.1" onchange="updatePrintSetup()">
+            <span style="font-size: 12px; color: #666; margin-left: 5px;">(Adjust if edges cut off)</span>
+        </div>
+
         <div class="control-group">
             <label>Width:</label> <input type="number" id="widthInput" value="2.9" step="0.1" onchange="updateSettings()">
             <label>Height:</label> <input type="number" id="heightInput" value="3.1" step="0.1" onchange="updateSettings()">
-            <label>Gap:</label> <input type="number" id="gapInput" value="0" step="0.1" onchange="updateSettings()">
+            <label>Fold Gap:</label> <input type="number" id="gapInput" value="0" step="0.1" onchange="updateSettings()">
             
             <label style="margin-left: 10px;">Border:</label>
             <select id="borderInput" onchange="updateSettings()">
-                <option value="1px dashed #ccc">Dashed Guide (Light)</option>
-                <option value="1px solid #000">Solid Frame (Thin)</option>
+                <option value="1px dashed #ccc">Dashed Guide</option>
+                <option value="1px solid #000">Solid Frame</option>
                 <option value="2px double #000">Double Frame</option>
                 <option value="none">No Border</option>
             </select>
 
-            <label style="margin-left: 10px;">Decorations:</label>
+            <label style="margin-left: 10px;">Stickers:</label>
             <select id="themeInput" onchange="updateTheme()">
                 <option value="none">None</option>
-                <option value="theme-corners">Floral Corners</option>
-                <option value="theme-stars">Star Corners</option>
+                <option value="theme-corners">Floral</option>
+                <option value="theme-stars">Stars</option>
             </select>
         </div>
 
@@ -191,7 +203,7 @@
             <label for="colorLoader" class="file-upload-btn">➕ Internal Pages (B&W)</label>
             <input type="file" id="colorLoader" accept="image/*" multiple>
 
-            <label for="coverSpreadLoader" class="file-upload-btn purple-btn">📖 Full Cover Wrap (Front & Back)</label>
+            <label for="coverSpreadLoader" class="file-upload-btn purple-btn">📖 Full Cover Wrap</label>
             <input type="file" id="coverSpreadLoader" accept="image/*" multiple>
 
             <label for="coverLoader" class="file-upload-btn success-btn">🎨 Single Cover</label>
@@ -211,6 +223,35 @@
 
     <script>
         const pageContainer = document.getElementById('pageContainer');
+
+        // Update Printer Paper and Margins
+        function updatePrintSetup() {
+            const paper = document.getElementById('paperSize').value;
+            const margin = document.getElementById('pageMargin').value;
+            let printStyleTag = document.getElementById('dynamicPrintStyles');
+
+            // Create a dynamic style tag for printing if it doesn't exist
+            if (!printStyleTag) {
+                printStyleTag = document.createElement('style');
+                printStyleTag.id = 'dynamicPrintStyles';
+                document.head.appendChild(printStyleTag);
+            }
+
+            // A4 width is ~21cm. US Letter width is ~21.59cm (8.5in).
+            const containerWidth = (paper === 'A4') ? '21cm' : '21.59cm';
+            
+            // Update the preview container on screen
+            pageContainer.style.maxWidth = containerWidth;
+            pageContainer.style.padding = margin + 'cm';
+
+            // Inject the @page CSS rule for the actual printer
+            printStyleTag.innerHTML = `
+                @page {
+                    size: ${paper};
+                    margin: ${margin}cm;
+                }
+            `;
+        }
 
         // Update Sizes & Borders
         function updateSettings() {
@@ -263,8 +304,8 @@
                     tools.className = 'page-tools no-print';
                     const slider = document.createElement('input');
                     slider.type = 'range';
-                    slider.min = '0.5'; // Allow zooming out slightly
-                    slider.max = '3';   // Allow zooming in 3x
+                    slider.min = '0.5'; 
+                    slider.max = '3';   
                     slider.step = '0.05';
                     slider.value = '1';
                     
@@ -296,6 +337,7 @@
         }
 
         // Initialize settings on load
+        updatePrintSetup();
         updateSettings();
     </script>
 
