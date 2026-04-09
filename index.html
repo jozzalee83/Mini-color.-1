@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Miniature Book Generator</title>
+    <title>Miniature Book Generator Pro</title>
     <style>
         :root {
             --page-width: 2.9cm;
             --page-height: 3.1cm;
             --page-gap: 0cm;
+            --border-style: 1px dashed #ccc;
         }
 
         body { 
@@ -23,7 +24,7 @@
             padding: 20px;
             border-radius: 8px;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            max-width: 600px;
+            max-width: 750px;
             margin: 0 auto 30px auto;
             display: flex;
             flex-direction: column;
@@ -47,7 +48,8 @@
         }
 
         label { font-weight: bold; font-size: 14px; }
-        input[type="number"] { width: 60px; padding: 5px; }
+        input[type="number"], select { padding: 5px; border: 1px solid #ccc; border-radius: 4px; }
+        input[type="number"] { width: 50px; }
         
         button, .file-upload-btn {
             padding: 8px 12px;
@@ -58,6 +60,7 @@
             border: none;
             border-radius: 4px;
             display: inline-block;
+            transition: background-color 0.2s;
         }
         
         button:hover, .file-upload-btn:hover { background-color: #0056b3; }
@@ -65,6 +68,8 @@
         .danger-btn:hover { background-color: #c82333; }
         .success-btn { background-color: #28a745; }
         .success-btn:hover { background-color: #218838; }
+        .purple-btn { background-color: #6f42c1; }
+        .purple-btn:hover { background-color: #5a32a3; }
 
         input[type="file"] { display: none; }
 
@@ -74,7 +79,7 @@
             justify-content: flex-start;
             gap: var(--page-gap);
             margin: 0 auto;
-            max-width: 21cm; /* Standard A4 width */
+            max-width: 21cm;
             background: white;
             padding: 1cm;
             box-shadow: 0 2px 8px rgba(0,0,0,0.2);
@@ -83,7 +88,7 @@
         .mini-page {
             width: var(--page-width);
             height: var(--page-height);
-            border: 1px dashed #ccc;
+            border: var(--border-style);
             box-sizing: border-box;
             display: flex;
             align-items: center;
@@ -93,36 +98,66 @@
             position: relative;
         }
 
-        /* Standard coloring book page */
-        .mini-page.coloring img {
+        /* 2-Page Cover Wrap (Double width + fold gap) */
+        .mini-page.spread {
+            width: calc((var(--page-width) * 2) + var(--page-gap));
+            border-style: solid;
+            border-width: 1px;
+            border-color: #333;
+        }
+
+        /* The actual image inside the page */
+        .mini-page img {
             width: 100%;
             height: 100%;
             object-fit: cover;
+            transition: transform 0.1s ease;
+        }
+
+        /* Coloring book filter */
+        .mini-page.coloring img {
             filter: grayscale(100%) contrast(400%) brightness(130%);
         }
 
-        /* Cover page - retains color, slightly thicker border */
-        .mini-page.cover {
-            border: 1px solid #333;
+        /* Zoom Slider Overlay (Hidden when not hovering) */
+        .page-tools {
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 2px 5px;
+            border-radius: 10px;
+            display: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            z-index: 10;
         }
-        .mini-page.cover img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
+        .mini-page:hover .page-tools { display: block; }
+        .page-tools input[type="range"] { width: 80px; margin: 0; }
+
+        /* Thematic Decorations / Stickers */
+        .theme-corners::before, .theme-corners::after {
+            content: "❀";
+            position: absolute;
+            font-size: 10px;
+            color: #333;
         }
+        .theme-corners::before { top: 2px; left: 2px; }
+        .theme-corners::after { bottom: 2px; right: 2px; }
+
+        .theme-stars::before, .theme-stars::after {
+            content: "★";
+            position: absolute;
+            font-size: 8px;
+            color: #333;
+        }
+        .theme-stars::before { top: 2px; left: 2px; }
+        .theme-stars::after { bottom: 2px; right: 2px; }
 
         @media print {
             body { background: white; margin: 0; }
-            .controls, .no-print { display: none; }
-            .print-area { 
-                box-shadow: none; 
-                padding: 0; 
-                margin: 0; 
-                max-width: 100%; 
-            }
-            .mini-page {
-                border-color: #999;
-            }
+            .controls, .no-print, .page-tools { display: none !important; }
+            .print-area { box-shadow: none; padding: 0; margin: 0; max-width: 100%; }
         }
     </style>
 </head>
@@ -132,24 +167,37 @@
         <h2 style="margin: 0; text-align: center;">Miniature Book Generator</h2>
         
         <div class="control-group">
-            <label>Width (cm):</label>
-            <input type="number" id="widthInput" value="2.9" step="0.1" onchange="updateSizes()">
+            <label>Width:</label> <input type="number" id="widthInput" value="2.9" step="0.1" onchange="updateSettings()">
+            <label>Height:</label> <input type="number" id="heightInput" value="3.1" step="0.1" onchange="updateSettings()">
+            <label>Gap:</label> <input type="number" id="gapInput" value="0" step="0.1" onchange="updateSettings()">
             
-            <label>Height (cm):</label>
-            <input type="number" id="heightInput" value="3.1" step="0.1" onchange="updateSizes()">
-            
-            <label>Fold Gap (cm):</label>
-            <input type="number" id="gapInput" value="0" step="0.1" onchange="updateSizes()">
+            <label style="margin-left: 10px;">Border:</label>
+            <select id="borderInput" onchange="updateSettings()">
+                <option value="1px dashed #ccc">Dashed Guide (Light)</option>
+                <option value="1px solid #000">Solid Frame (Thin)</option>
+                <option value="2px double #000">Double Frame</option>
+                <option value="none">No Border</option>
+            </select>
+
+            <label style="margin-left: 10px;">Decorations:</label>
+            <select id="themeInput" onchange="updateTheme()">
+                <option value="none">None</option>
+                <option value="theme-corners">Floral Corners</option>
+                <option value="theme-stars">Star Corners</option>
+            </select>
         </div>
 
         <div class="control-group">
-            <label for="colorLoader" class="file-upload-btn">➕ Add Coloring Pages</label>
+            <label for="colorLoader" class="file-upload-btn">➕ Internal Pages (B&W)</label>
             <input type="file" id="colorLoader" accept="image/*" multiple>
 
-            <label for="coverLoader" class="file-upload-btn success-btn">🎨 Add Book Cover</label>
+            <label for="coverSpreadLoader" class="file-upload-btn purple-btn">📖 Full Cover Wrap (Front & Back)</label>
+            <input type="file" id="coverSpreadLoader" accept="image/*" multiple>
+
+            <label for="coverLoader" class="file-upload-btn success-btn">🎨 Single Cover</label>
             <input type="file" id="coverLoader" accept="image/*" multiple>
 
-            <button onclick="addBlankPage()">📄 Add Blank Page</button>
+            <button onclick="addBlankPage()">📄 Blank</button>
         </div>
 
         <div class="control-group">
@@ -162,59 +210,84 @@
         </div>
 
     <script>
-        const colorLoader = document.getElementById('colorLoader');
-        const coverLoader = document.getElementById('coverLoader');
         const pageContainer = document.getElementById('pageContainer');
 
-        // Update CSS variables when dimensions change
-        function updateSizes() {
+        // Update Sizes & Borders
+        function updateSettings() {
             const w = document.getElementById('widthInput').value;
             const h = document.getElementById('heightInput').value;
             const g = document.getElementById('gapInput').value;
+            const b = document.getElementById('borderInput').value;
             
             document.documentElement.style.setProperty('--page-width', w + 'cm');
             document.documentElement.style.setProperty('--page-height', h + 'cm');
             document.documentElement.style.setProperty('--page-gap', g + 'cm');
+            document.documentElement.style.setProperty('--border-style', b);
         }
 
-        // Handle standard coloring book pages
-        colorLoader.addEventListener('change', function(e) {
-            handleImageUpload(e, 'coloring');
-        }, false);
+        // Apply Decorative Themes
+        function updateTheme() {
+            const theme = document.getElementById('themeInput').value;
+            const pages = document.querySelectorAll('.mini-page');
+            
+            pages.forEach(page => {
+                page.classList.remove('theme-corners', 'theme-stars');
+                if (theme !== 'none') {
+                    page.classList.add(theme);
+                }
+            });
+        }
 
-        // Handle full-color cover pages
-        coverLoader.addEventListener('change', function(e) {
-            handleImageUpload(e, 'cover');
-        }, false);
+        // Event Listeners for file uploads
+        document.getElementById('colorLoader').addEventListener('change', e => handleImageUpload(e, ['coloring']), false);
+        document.getElementById('coverLoader').addEventListener('change', e => handleImageUpload(e, ['cover']), false);
+        document.getElementById('coverSpreadLoader').addEventListener('change', e => handleImageUpload(e, ['cover', 'spread']), false);
 
-        function handleImageUpload(e, pageType) {
+        function handleImageUpload(e, classNames) {
             const files = e.target.files;
+            const currentTheme = document.getElementById('themeInput').value;
             
             for (let i = 0; i < files.length; i++) {
                 const reader = new FileReader();
                 
                 reader.onload = function(event) {
                     const div = document.createElement('div');
-                    // Add standard class plus the specific type (coloring or cover)
-                    div.className = 'mini-page ' + pageType;
+                    div.className = 'mini-page ' + classNames.join(' ');
+                    if (currentTheme !== 'none') div.classList.add(currentTheme);
                     
                     const img = document.createElement('img');
                     img.src = event.target.result;
                     
+                    // Add Zoom Slider
+                    const tools = document.createElement('div');
+                    tools.className = 'page-tools no-print';
+                    const slider = document.createElement('input');
+                    slider.type = 'range';
+                    slider.min = '0.5'; // Allow zooming out slightly
+                    slider.max = '3';   // Allow zooming in 3x
+                    slider.step = '0.05';
+                    slider.value = '1';
+                    
+                    slider.oninput = function() {
+                        img.style.transform = `scale(${this.value})`;
+                    };
+                    
+                    tools.appendChild(slider);
                     div.appendChild(img);
+                    div.appendChild(tools);
+                    
                     pageContainer.appendChild(div);
                 }
-                
                 reader.readAsDataURL(files[i]);
             }
-            // Reset input so the same file can be uploaded again if needed
-            e.target.value = ''; 
+            e.target.value = ''; // Reset file input
         }
 
         function addBlankPage() {
             const div = document.createElement('div');
             div.className = 'mini-page';
-            // Just a blank div with the dashed border
+            const currentTheme = document.getElementById('themeInput').value;
+            if (currentTheme !== 'none') div.classList.add(currentTheme);
             pageContainer.appendChild(div);
         }
 
@@ -222,8 +295,8 @@
             pageContainer.innerHTML = '';
         }
 
-        // Initialize sizes on first load
-        updateSizes();
+        // Initialize settings on load
+        updateSettings();
     </script>
 
 </body>
